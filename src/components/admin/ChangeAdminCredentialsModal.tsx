@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Lock, KeyRound, CheckCircle2, AlertCircle, Save, RotateCcw } from 'lucide-react';
 import { getStoredAdminCredentials, DEFAULT_ADMIN_CREDENTIALS } from './AdminLogin';
@@ -17,6 +17,14 @@ export default function ChangeAdminCredentialsModal({ isOpen, onClose }: ChangeA
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setNewUsername(getStoredAdminCredentials().username);
+      setError(null);
+      setSuccess(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

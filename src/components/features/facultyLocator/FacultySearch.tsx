@@ -46,6 +46,8 @@ export default function FacultySearch({ query, onChange, onClear, placeholder }:
         {/* Clear button */}
         {query && (
           <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={onClear}
             aria-label="Clear search"
             className="absolute inset-y-0 right-0 flex items-center pr-6 active:scale-95 transition-transform"

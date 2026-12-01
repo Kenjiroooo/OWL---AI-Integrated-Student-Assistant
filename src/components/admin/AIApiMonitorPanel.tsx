@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Activity,
   Cpu,
@@ -127,6 +127,7 @@ export default function AIApiMonitorPanel() {
   );
   const [logFilter, setLogFilter] = useState<'all' | AIEndpointType>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const quotaInputRef = useRef<HTMLInputElement>(null);
 
   const loadData = useCallback(async () => {
     setIsRefreshing(true);
@@ -135,7 +136,9 @@ export default function AIApiMonitorPanel() {
       setDailyStats(data.dailyStats);
       setRecentLogs(data.recentLogs);
       setQuota(data.quota);
-      setQuotaInput(String(data.quota.dailyLimit));
+      if (document.activeElement !== quotaInputRef.current) {
+        setQuotaInput(String(data.quota.dailyLimit));
+      }
     } finally {
       setIsRefreshing(false);
     }
@@ -146,7 +149,9 @@ export default function AIApiMonitorPanel() {
       setDailyStats(data.dailyStats);
       setRecentLogs(data.recentLogs);
       setQuota(data.quota);
-      setQuotaInput(String(data.quota.dailyLimit));
+      if (document.activeElement !== quotaInputRef.current) {
+        setQuotaInput(String(data.quota.dailyLimit));
+      }
     });
     return unsubscribe;
   }, []);
@@ -548,6 +553,7 @@ export default function AIApiMonitorPanel() {
             </div>
             <div className="flex items-center gap-2">
               <input
+                ref={quotaInputRef}
                 type="number"
                 min={50}
                 max={50000}

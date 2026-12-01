@@ -10,7 +10,6 @@ import { useOwlAssistant } from '../context/OwlAssistantContext';
 const IDLE_TIMEOUT_MS = 40_000;           // 40 seconds of inactivity before OWL shows up
 const TRANSPORT_IDLE_TIMEOUT_MS = 120_000; // 2 minutes on Campus Transport live map tracker
 const COUNTDOWN_SECONDS = 10;              // 10 seconds countdown before returning to StartPage (/)
-const IFRAME_REARM_MS = 2_000;             // Re-arm iframe blur detection so repeated taps reset timer
 const SLEEP_TRANSITION_MS = 2_200;         // Short OWL going-back-to-sleep transition before navigating to '/'
 
 function SleepZzz() {
@@ -76,7 +75,6 @@ export default function OwlIdleWatchdog() {
 
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const iframeRearmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sleepTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showPromptRef = useRef(false);
 
@@ -97,10 +95,6 @@ export default function OwlIdleWatchdog() {
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
       countdownIntervalRef.current = null;
-    }
-    if (iframeRearmTimerRef.current) {
-      clearTimeout(iframeRearmTimerRef.current);
-      iframeRearmTimerRef.current = null;
     }
     if (sleepTransitionTimerRef.current) {
       clearTimeout(sleepTransitionTimerRef.current);
@@ -135,6 +129,10 @@ export default function OwlIdleWatchdog() {
     if (isExcludedPath) return;
 
     idleTimerRef.current = setTimeout(() => {
+      // Only release iframe focus once the idle prompt is actually taking over the screen
+      if (document.activeElement instanceof HTMLIFrameElement) {
+        document.activeElement.blur();
+      }
       showPromptRef.current = true;
       setCountdown(COUNTDOWN_SECONDS);
       setShowPrompt(true);
@@ -206,29 +204,15 @@ export default function OwlIdleWatchdog() {
       startIdleTimer();
     };
 
-    // Detect taps/clicks inside cross-origin iframes (e.g. SakayUDD live tracker):
-    // When focus moves into an iframe, window fires 'blur'. Reset the idle timer,
-    // then gently re-arm focus back on window so subsequent taps in the iframe
-    // fire 'blur' again instead of being swallowed silently by the iframe.
-    const scheduleIframeRearm = () => {
-      if (iframeRearmTimerRef.current) {
-        clearTimeout(iframeRearmTimerRef.current);
-      }
-      iframeRearmTimerRef.current = setTimeout(() => {
-        if (!showPromptRef.current && document.activeElement instanceof HTMLIFrameElement) {
-          document.activeElement.blur();
-          window.focus();
-        }
-      }, IFRAME_REARM_MS);
-    };
-
+    // Detect initial click/focus into cross-origin iframes (e.g. SakayUDD live tracker)
+    // WITHOUT blurring or stealing focus back from the iframe, so typing inside
+    // iframe text inputs (e.g. login Email / Password) is never interrupted.
     const onWindowBlur = () => {
       if (showPromptRef.current) return;
       // Delay one microtask so document.activeElement updates to the focused iframe
       setTimeout(() => {
         if (document.activeElement instanceof HTMLIFrameElement) {
           onUserActivity();
-          scheduleIframeRearm();
         }
       }, 0);
     };
@@ -247,6 +231,8 @@ export default function OwlIdleWatchdog() {
       'mousedown',
       'touchstart',
       'keydown',
+      'input',
+      'compositionstart',
       'wheel',
       'scroll',
       'click',

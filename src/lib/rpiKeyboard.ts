@@ -29,6 +29,7 @@ const NON_TEXT_INPUT_TYPES = new Set([
 const STYLE_ELEMENT_ID = 'rpi-keyboard-viewport-styles';
 let scrollTimer1: ReturnType<typeof setTimeout> | null = null;
 let scrollTimer2: ReturnType<typeof setTimeout> | null = null;
+let activeKeyboardTarget: HTMLElement | null = null;
 
 function ensureKeyboardViewportStyles() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ELEMENT_ID)) return;
@@ -61,6 +62,7 @@ function ensureKeyboardViewportStyles() {
 
 export function isTextEntryElement(el: EventTarget | null): el is HTMLInputElement | HTMLTextAreaElement {
   if (!el || !(el instanceof HTMLElement)) return false;
+  if (el.closest('[data-no-keyboard="true"]')) return false;
   if (el instanceof HTMLTextAreaElement) {
     return !el.readOnly && !el.disabled;
   }
@@ -80,8 +82,16 @@ export function isTextEntryElement(el: EventTarget | null): el is HTMLInputEleme
 function ensureInputVisibleAboveKeyboard(target: HTMLElement) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
+  const alreadyOpenForTarget =
+    activeKeyboardTarget === target &&
+    document.documentElement.classList.contains('rpi-keyboard-open');
+  activeKeyboardTarget = target;
+
   ensureKeyboardViewportStyles();
   document.documentElement.classList.add('rpi-keyboard-open');
+
+  // Do not re-scroll or shift modal containers while the user is already typing/tapping inside the same input
+  if (alreadyOpenForTarget) return;
 
   const scrollTargetIntoSafeZone = () => {
     if (document.activeElement !== target) return;
@@ -136,6 +146,7 @@ function ensureInputVisibleAboveKeyboard(target: HTMLElement) {
 }
 
 function resetKeyboardViewportShift() {
+  activeKeyboardTarget = null;
   if (scrollTimer1) {
     clearTimeout(scrollTimer1);
     scrollTimer1 = null;
@@ -242,7 +253,13 @@ export function initRpiVirtualKeyboard(): () => void {
       clearTimeout(hideTimeout);
       hideTimeout = null;
     }
-    triggerRpiVirtualKeyboard(true, e.target);
+    // Only re-trigger keyboard if focus actually remains on this target and keyboard isn't already open for it
+    if (
+      document.activeElement === e.target &&
+      !(activeKeyboardTarget === e.target && document.documentElement.classList.contains('rpi-keyboard-open'))
+    ) {
+      triggerRpiVirtualKeyboard(true, e.target);
+    }
   };
 
   const handleFocusOut = () => {

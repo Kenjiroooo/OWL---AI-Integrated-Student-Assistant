@@ -232,16 +232,50 @@ export default function FeedbackCenter() {
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   const handleStudentIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatStudentId(e.target.value);
+    const inputEl = e.target;
+    const rawValue = inputEl.value;
+    const selectionStart = inputEl.selectionStart ?? rawValue.length;
+    const digitsBeforeCursor = rawValue.slice(0, selectionStart).replace(/\D/g, '').length;
+
+    const formatted = formatStudentId(rawValue);
     setStudentNumber(formatted);
     setStudentIdError('');
+
+    requestAnimationFrame(() => {
+      if (document.activeElement !== inputEl) return;
+      let nextPos = formatted.length;
+      if (digitsBeforeCursor === 0) {
+        nextPos = 0;
+      } else {
+        let seenDigits = 0;
+        for (let i = 0; i < formatted.length; i++) {
+          if (/\d/.test(formatted[i])) seenDigits++;
+          if (seenDigits === digitsBeforeCursor) {
+            nextPos = i + 1;
+            break;
+          }
+        }
+      }
+      inputEl.setSelectionRange(nextPos, nextPos);
+    });
   };
 
   const handleSubjectCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const inputEl = e.target;
+    const rawValue = inputEl.value;
+    const selectionStart = inputEl.selectionStart ?? rawValue.length;
+    const charsBeforeCursor = rawValue.slice(0, selectionStart).replace(/\s/g, '').length;
+
     // Auto-uppercase and strip spaces
-    const val = e.target.value.toUpperCase().replace(/\s/g, '').slice(0, 9);
+    const val = rawValue.toUpperCase().replace(/\s/g, '').slice(0, 9);
     setSubjectCode(val);
     setSubjectCodeError('');
+
+    requestAnimationFrame(() => {
+      if (document.activeElement !== inputEl) return;
+      const nextPos = Math.min(charsBeforeCursor, val.length);
+      inputEl.setSelectionRange(nextPos, nextPos);
+    });
   };
 
   const handleStudentIdSubmit = async (e: React.FormEvent) => {

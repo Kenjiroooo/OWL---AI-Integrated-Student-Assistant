@@ -291,6 +291,7 @@ export default function LostFound() {
             >
               {/* Close Button */}
               <button
+                type="button"
                 onClick={closeClaimModal}
                 className="absolute top-6 right-6 w-10 h-10 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 transition-colors"
               >
