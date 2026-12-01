@@ -188,6 +188,8 @@ export default function InquiryCenter() {
         />
         {searchTerm && (
           <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => setSearchTerm('')}
             className="text-slate-300 hover:text-slate-500 transition-colors font-black text-xl px-3"
           >

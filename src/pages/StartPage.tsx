@@ -364,6 +364,38 @@ export default function StartPage() {
     };
   }, []);
 
+  // Automatically pick up new deployments when idle on StartPage
+  useEffect(() => {
+    const currentScript = document
+      .querySelector('script[type="module"][src*="/assets/index-"]')
+      ?.getAttribute('src');
+    if (!currentScript) return;
+
+    let cancelled = false;
+    fetch(`/?_v=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((html) => {
+        if (cancelled || !html) return;
+        const match = html.match(/src="([^"]*\/assets\/index-[^"]+\.js)"/);
+        const latestScript = match?.[1];
+        if (!latestScript || latestScript === currentScript) return;
+
+        const now = Date.now();
+        const lastReload = Number(sessionStorage.getItem('owl_auto_reload_ts') || '0');
+        if (now - lastReload < 30_000) return;
+
+        sessionStorage.setItem('owl_auto_reload_ts', String(now));
+        window.location.reload();
+      })
+      .catch(() => {
+        // Ignore offline/network errors on StartPage update check
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleOwlClick = useCallback(() => {
     unlockAudio();
     if (phase !== 'sleeping') return;

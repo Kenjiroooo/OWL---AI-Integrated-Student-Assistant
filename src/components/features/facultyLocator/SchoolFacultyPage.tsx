@@ -262,6 +262,8 @@ export default function SchoolFacultyPage({ schoolName, onBack, onSelectFaculty 
               />
               {directorySearch && (
                 <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setDirectorySearch('')}
                   className="absolute inset-y-0 right-0 flex items-center pr-3"
                   style={{ color: '#43474f' }}
