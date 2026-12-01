@@ -3,6 +3,7 @@ import { collection, getDocs, orderBy, query, doc, getDoc, setDoc, updateDoc, Ti
 import { db, auth, ensureKioskAuth } from '../lib/firebase';
 import { signOut } from 'firebase/auth';
 import { useNavigate } from 'react-router-dom';
+import LostFoundItemImage from '../components/features/lostFound/LostFoundItemImage';
 import {
   Users,
   ClipboardCheck,
@@ -902,10 +903,15 @@ export default function AdminHome() {
                         >
                           <div className="flex items-start gap-5 flex-1 min-w-0">
                             {claim.itemImageUrl ? (
-                              <img
-                                src={claim.itemImageUrl.startsWith('data:') ? claim.itemImageUrl : `https://images.weserv.nl/?url=${encodeURIComponent(claim.itemImageUrl)}`}
+                              <LostFoundItemImage
+                                src={claim.itemImageUrl}
                                 alt={claim.itemName}
                                 className="w-20 h-20 rounded-2xl object-cover border border-slate-200 flex-shrink-0 bg-slate-100"
+                                fallback={
+                                  <div className="w-20 h-20 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0">
+                                    <PackageSearch className="w-8 h-8 text-amber-500" />
+                                  </div>
+                                }
                               />
                             ) : (
                               <div className="w-20 h-20 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0">

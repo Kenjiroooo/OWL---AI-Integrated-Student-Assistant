@@ -438,7 +438,10 @@ async function uploadImage(request: Request, env: Env): Promise<Response> {
   if (!env.IMGBB_API_KEY) return json({ error: 'API key is not configured' }, 500);
 
   const body = await readJson(request, MAX_BODY_BYTES_IMAGE);
-  const imageBase64 = typeof body?.imageBase64 === 'string' ? body.imageBase64 : '';
+  const rawImage = typeof body?.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+  const imageBase64 = rawImage.includes(',') && rawImage.startsWith('data:')
+    ? rawImage.split(',')[1] || ''
+    : rawImage;
   if (!imageBase64) return json({ error: 'No image provided' }, 400);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64.slice(0, 1024))) {
     return json({ error: 'Invalid image data' }, 400);
@@ -448,15 +451,17 @@ async function uploadImage(request: Request, env: Env): Promise<Response> {
     const form = new URLSearchParams();
     form.append('image', imageBase64);
 
-    const response = await fetch('https://api.imgbb.com/1/upload', {
-      method: 'POST',
-      headers: { 'X-API-Key': env.IMGBB_API_KEY },
-      body: form,
-      signal: AbortSignal.timeout(45_000),
-    });
+    const response = await fetch(
+      `https://api.imgbb.com/1/upload?key=${encodeURIComponent(env.IMGBB_API_KEY)}`,
+      {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(45_000),
+      }
+    );
     const data: any = await response.json();
 
-    if (!data?.success) return json({ error: 'Image upload failed' }, 400);
+    if (!data?.success || !data?.data?.url) return json({ error: 'Image upload failed' }, 400);
     return json({ url: data.data.url });
   } catch (error) {
     console.error('uploadImage error:', error);

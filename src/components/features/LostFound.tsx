@@ -8,7 +8,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { moderateLostFoundReport } from '../../lib/moderation';
+import { compressImage } from '../../lib/kioskUpload';
 import PhoneUploadModal from './lostFound/PhoneUploadModal';
+import LostFoundItemImage from './lostFound/LostFoundItemImage';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface LostFoundItem {
@@ -124,15 +126,15 @@ export default function LostFound() {
       let imageUrl: string | null = null;
       if (imagePreview) {
         try {
-          const base64Data = imagePreview?.split(',')[1];
-          if (base64Data) {
+          const uploadBase64 = imagePreview.split(',')[1];
+          if (uploadBase64) {
             const response = await fetch('/api/uploadImage', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ imageBase64: base64Data }),
+              body: JSON.stringify({ imageBase64: uploadBase64 }),
             });
-            const data = await response.json();
-            if (response.ok && data.url) {
+            const data = await response.json().catch(() => ({}));
+            if (response.ok && data?.url) {
               imageUrl = data.url;
             } else {
               console.warn('Image upload failed, using compressed inline preview:', data);
@@ -214,8 +216,13 @@ export default function LostFound() {
         itemName: claimItemName,
         itemType: item?.type || 'found',
         itemLocation: item?.location || '',
-        // Only copy hosted image URLs (inline data URLs are too large to duplicate)
-        itemImageUrl: item?.imageUrl && item.imageUrl.startsWith('http') ? item.imageUrl : null,
+        // Copy hosted URLs or compressed inline data URLs that safely fit within a Firestore doc
+        itemImageUrl:
+          item?.imageUrl &&
+          (item.imageUrl.startsWith('http') ||
+            (item.imageUrl.startsWith('data:') && item.imageUrl.length <= 750_000))
+            ? item.imageUrl
+            : null,
         claimantName: claimForm.fullName.trim(),
         studentId: claimForm.studentId.trim(),
         contactNumber: claimForm.contactNumber.trim(),
@@ -500,16 +507,21 @@ export default function LostFound() {
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={e => {
+                      onChange={async (e) => {
                         const file = e.target.files?.[0] || null;
                         setImageFile(file);
                         setImageSource(file ? 'device' : null);
-                        if (file) {
+                        if (!file) {
+                          setImagePreview(null);
+                          return;
+                        }
+                        try {
+                          const compressed = await compressImage(file);
+                          setImagePreview(compressed);
+                        } catch {
                           const reader = new FileReader();
                           reader.onloadend = () => setImagePreview(reader.result as string);
                           reader.readAsDataURL(file);
-                        } else {
-                          setImagePreview(null);
                         }
                       }}
                       className="hidden"
@@ -668,8 +680,8 @@ export default function LostFound() {
 
             {item.imageUrl && (
               <div className="w-full h-64 rounded-3xl overflow-hidden mt-4 shadow-inner border border-slate-200 bg-slate-100">
-                <img
-                  src={`https://images.weserv.nl/?url=${encodeURIComponent(item.imageUrl)}&default=https://via.placeholder.com/400x300?text=Image+Not+Available`}
+                <LostFoundItemImage
+                  src={item.imageUrl}
                   alt={item.itemName}
                   className="w-full h-full object-cover"
                   loading="lazy"
